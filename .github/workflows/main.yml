@@ -1,0 +1,52 @@
+
+name: Build Volei de Praia for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+
+      - name: Gerar executavel
+        run: >
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name VoleiDePraia
+          --add-data "assets_audio;assets_audio"
+          --add-data "config_online.json;."
+          --collect-all pygame
+          --hidden-import websocket
+          --hidden-import fisica
+          volei.py
+
+      - name: Preparar pacote
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pacote | Out-Null
+          Copy-Item dist\VoleiDePraia.exe pacote\
+          Set-Content pacote\LEIA-ME.txt "Extraia e abra VoleiDePraia.exe. Python nao e necessario."
+          Compress-Archive -Path pacote\* -DestinationPath VoleiDePraia-Windows.zip -Force
+
+      - name: Disponibilizar jogo
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoleiDePraia-Windows
+          path: VoleiDePraia-Windows.zip
+          if-no-files-found: error
